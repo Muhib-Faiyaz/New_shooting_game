@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><link rel="icon" href="data:,"><title>Chadabaj Strike</title><style>/*CSS*/</style></head>
+<body>
+<div id="arena"><canvas id="world"></canvas><canvas id="hud"></canvas><div id="touch"></div><button id="pause" aria-label="Pause"></button></div>
+<div id="home">
+<header>
+<svg viewBox="0 0 80 70" id="logo" fill="currentColor" aria-label="Tiger insignia"><defs><g id="half"><path d="M40 4L21 8 8 3 4 18 9 30 3 41 12 38 10 48 27 57 22 46 28 49 24 40 13 32 24 36 20 28 31 34 35 42 32 27 19 18 30 21 25 15 36 19 32 11 40 14Z"/><path d="M16 25l13 5 2 4-8-2zM40 40l-8-3 3 7-7 4 5 8 1-5 6-4zM40 66L29 55l11 4Z"/></g></defs><use href="#half"/><use href="#half" transform="translate(80) scale(-1 1)"/></svg>
+<nav><button class="active" data-do="play">Play</button><button data-do="characters">Characters</button><button data-do="armory">Armory</button><button data-do="help">How to play</button></nav>
+<div id="tools"></div></header>
+<main>
+<div class="sector">DHAKA   /   TACTICAL SERIES   + 01</div><canvas id="title" width="1360" height="800" aria-label="Chadabaj Strike"></canvas>
+<div id="mode"></div>
+<div id="launch"><button id="map" data-do="maps"></button><button id="start" class="yellow" data-do="start">Play 5v5</button><button id="online"><i></i> Online duel <b>1 V 1</b></button></div>
+</main>
+<button id="profile" data-do="characters"></button>
+</div>
+<div id="screen" hidden></div>
+<div id="signal" hidden></div><dialog id="lobby"><form id="roomForm"><small>PRIVATE MATCH &nbsp; / &nbsp; FIRST TO 5</small><h2>RIFLE DUEL</h2><label for="code">CREATE OR ENTER ROOM CODE</label><input id="code" required pattern="[A-Za-z0-9]{6}" maxlength="6" autocomplete="off"><p id="info"></p><button class="yellow" id="join">Connect</button><button type="button" id="cancelRoom">Back</button></form></dialog>
+<script>/*SCRIPT*/</script></body></html>

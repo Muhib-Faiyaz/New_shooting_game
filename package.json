@@ -1,0 +1,26 @@
+{
+  "name": "chadabaj-strike",
+  "version": "1.0.0",
+  "description": "Chadabaj Strike • tactical 5v5 and online rifle duels",
+  "main": "index.js",
+  "scripts": {
+    "test": "esbuild tests.js --platform=node --bundle --outfile=scratch/tests.cjs && node scratch/tests.cjs",
+    "build": "node build.cjs",
+    "start": "node server.cjs",
+    "test:online": "node tools/duel-test.cjs",
+    "voices": "node tools/voices.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource/anton": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "@fontsource/noto-sans-bengali": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "lucide": "^1.96.0",
+    "three": "^0.176.0",
+    "ws": "^8.23.4"
+  }
+}
