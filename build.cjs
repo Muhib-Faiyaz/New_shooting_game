@@ -44,17 +44,16 @@ const script = esbuild.buildSync({
   define: {
     SHOP_ATLAS: JSON.stringify(art('8216')),
     SURFACE_ATLAS: JSON.stringify(art('6fc9')),
-    VOICES: JSON.stringify(
-      Object.fromEntries(
-        [0, 1, 2, 3, 6, 7].map((i) => [
-          i,
-          uri(
-            'audio/mpeg',
-            (process.env.USE_ELEVENLABS === '1' ? 'scratch/voices/' : 'src/') + i + '.mp3',
-          ),
-        ]),
-      ),
-    ),
+    VOICES:
+      process.env.USE_ELEVENLABS === '1'
+        ? read('scratch/voices/pack.json')
+        : fs.existsSync('src/announcer.json')
+          ? read('src/announcer.json')
+          : JSON.stringify(
+              Object.fromEntries(
+                [0, 1, 2, 3, 6, 7].map((i) => [i, uri('audio/mpeg', 'src/' + i + '.mp3')]),
+              ),
+            ),
     ACTIONS: JSON.stringify(uri('audio/mpeg', 'src/actions.mp3')),
     MARKET: JSON.stringify(uri('audio/mpeg', 'src/market.mp3')),
   },

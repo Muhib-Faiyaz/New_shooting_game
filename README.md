@@ -85,3 +85,9 @@ The cadence test uses a large test magazine to isolate timing. It recorded 82 sh
 | Ram da | 1 | 0 s |
 
 The project uses simplified 3D models and collision shapes. Bots fight and play objectives locally. The screenshots in the menu are conceptual artwork. The gameplay view is rendered in real time.
+
+## Deploying on Render
+
+Create a Node Web Service from main with one instance, build command `npm ci && npm run build`, and start command `npm start`. Render supplies PORT.
+
+For a one-time ElevenLabs build, set the two voice variables described above and run `npm run build:voices` in a trusted development environment. Successful clips are cached by voice, model and script so an interrupted run can resume. Listen to the six numbered files under scratch/voices before publishing. To use the approved audio on Render, copy scratch/voices/pack.json to src/announcer.json and commit that file if you have distribution rights. The normal build uses the committed audio automatically. This keeps API credentials and repeated generation charges out of Render deployments.
