@@ -1,3 +1,4 @@
+import { actorShadow } from './lighting'
 import { geometry } from './mesh'
 import dial from './optic.json'
 // Local coordinates in metres. The view model points down -Z, like the camera.
@@ -104,6 +105,17 @@ function finish(map, hi) {
  diffuseColor.rgb*= clamp(.58+grain*3.8,vec3(.57),vec3(1.65));
  `,
     )
+    // Fabric and skin pick up diffuse sky at grazing angles. Work in
+    // linear light before fog/ACES so team colours stay visible in shade.
+    if (!hi)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+       float edge = 1.0 - saturate(dot(normal,normalize(vViewPosition)));
+       reflectedLight.indirectDiffuse *= 1.42 + .65 * edge * edge;
+       reflectedLight.indirectDiffuse += vec3(.014,.018,.022)*edge*edge;
+      `,
+      )
   }
   return mat
 }
@@ -278,17 +290,7 @@ export function human(scene, p, grain) {
     shin.seal()
     return { hip, knee, s }
   })
-  let shadow = new T.Mesh(
-    new T.CircleGeometry(0.47, 18),
-    new T.MeshBasicMaterial({
-      transparent: true,
-      color: 0x120f0d,
-      opacity: 0.42,
-      depthWrite: false,
-    }),
-  )
-  shadow.rotation.x = -pi / 2
-  shadow.scale.y = 0.6
+  const shadow = actorShadow()
   scene.add(shadow)
   let cycle = p.id,
     blend = 0,

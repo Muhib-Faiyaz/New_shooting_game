@@ -75,7 +75,7 @@ function icon(i) {
 const $ = (id) => document.getElementById(id),
   screen = $('screen'),
   home = $('home')
-const cfg = { map: 0, char: 0, sound: true, sens: 100, fov: 67, level: 1, quality: 1 }
+const cfg = { map: 0, char: 0, sound: true, sens: 100, fov: 67, level: 1, quality: 1, lighting: 2 }
 try {
   Object.assign(cfg, JSON.parse(localStorage.getItem('chadabaj1')))
 } catch {}
@@ -379,6 +379,7 @@ function open(page) {
         '<input type="range" min="54" max="86" value="' + cfg.fov + '" data-setting="fov">',
       ) +
       row('Graphics', sel('quality', ['Performance', 'Balanced', 'High'])) +
+      row('Lighting', sel('lighting', ['Low', 'Medium', 'High', 'Ultra'])) +
       row('Enemy bots', sel('level', ['Easy', 'Normal', 'Hard']))
     action = btn(esc, 'Done', 'yellow')
   } else if (page === 'help') {

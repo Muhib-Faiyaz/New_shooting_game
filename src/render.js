@@ -1,3 +1,4 @@
+import { lighting } from './lighting'
 import { geometry } from './mesh'
 import caseParts from './case.json'
 import { human, viewmodel } from './models'
@@ -113,9 +114,16 @@ function surfaces() {
   const textures = [0, 1, 2, 3]
     .map((i) => tile(0, i))
     .concat([tile(1, 0), tile(1, 1), tile(1, 2), grain])
-  finish = textures.map(
-    (map, i) =>
-      new T.MeshLambertMaterial({ map, vertexColors: true, color: i === 7 ? 0xd1ceb8 : 0xffffff }),
+  finish = textures.map((map, i) =>
+    i === 7
+      ? new T.MeshStandardMaterial({
+          map,
+          vertexColors: true,
+          color: 0xd1ceb8,
+          roughness: 0.62,
+          metalness: 0.32,
+        })
+      : new T.MeshLambertMaterial({ map, vertexColors: true }),
   )
 }
 function face(g, index, x, y, z, w, h, bottom = 0, top = 1) {
@@ -337,7 +345,10 @@ function street(scene, obs, id) {
         Math.max(0, Math.abs(x - o.x) - o.w * 0.5),
         Math.max(0, Math.abs(z - o.z) - o.d * 0.5),
       )
-      shade = Math.min(shade, 1 - 0.68 * Math.exp(-dist * 1.8))
+      shade = Math.min(
+        shade,
+        1 - 0.55 * Math.exp(-dist * 3) - 0.23 * Math.exp(-dist / Math.min(2.4, o.h * 0.62)),
+      )
     }
     shades.fill(shade, i * 3, i * 3 + 3)
   }
@@ -350,6 +361,7 @@ function street(scene, obs, id) {
     floor.position.z = 13.1
     let other = floor.clone()
     other.position.z = -13.1
+    other.rotateZ(pi)
     scene.add(other)
   }
   obs.forEach((o, i) => {
@@ -532,10 +544,11 @@ export function graphics(canvas, cfg) {
   r.shadowMap.enabled = true
   r.shadowMap.type = T.PCFShadowMap
   r.toneMapping = T.ACESFilmicToneMapping
-  r.toneMappingExposure = 1.02
+  r.outputColorSpace = T.SRGBColorSpace
   r.shadowMap.autoUpdate = false
   r.autoClear = false
   let scene,
+    lights,
     overlay,
     bag,
     models = [],
@@ -566,38 +579,8 @@ export function graphics(canvas, cfg) {
     grain?.dispose()
     scene = new T.Scene()
     surfaces()
-    scene.background = texture(768, 512, (c) => {
-      const sky = c.createLinearGradient(0, 0, 0, 370)
-      sky.addColorStop(0, '#88a7b5')
-      sky.addColorStop(0.53, '#f9e6ce')
-      sky.addColorStop(1, '#f8d8ab')
-      c.fillStyle = sky
-      c.fillRect(0, 0, 768, 512)
-      const sun = c.createRadialGradient(213, 76, 2, 213, 76, 263)
-      sun.addColorStop(0, '#fffdf3')
-      sun.addColorStop(0.21, '#ffedc5b0')
-      sun.addColorStop(1, '#ffedc500')
-      c.fillStyle = sun
-      c.fillRect(0, 0, 768, 512)
-    })
-    scene.fog = new T.FogExp2(0xd4c5ab, 0.019)
-    scene.add(new T.HemisphereLight(0xe0ecff, 0xb09981, 1.71))
-    const sun = new T.DirectionalLight(0xffdfad, 3.6)
-    sun.position.set(-27, 35, -17)
-    sun.castShadow = true
-    Object.assign(sun.shadow.camera, {
-      left: -35,
-      right: 35,
-      bottom: -35,
-      top: 35,
-      near: 0.5,
-      far: 116,
-    })
-    sun.shadow.mapSize.set(2048, 2048)
-    sun.shadow.normalBias = 0.035
-    sun.shadow.bias = -0.0002
-    scene.add(sun)
-    r.shadowMap.needsUpdate = true
+    lights = lighting(r, scene, obs, cfg.map)
+    lights.quality(cfg.lighting ?? 2)
     street(scene, obs, cfg.map)
     models = []
     fx = []
@@ -617,7 +600,7 @@ export function graphics(canvas, cfg) {
       )
     part(bag, gold, 0, 0.263, 0, 0.191, 0.165, 0.56)
     part(bag, dark, 0, 0.519, 0, 1, 1, 1, new T.TorusGeometry(0.134, 0.02, 6, 16))
-    batch(bag)
+    batch(bag).castShadow = false
   }
   function load(players, idx) {
     for (const m of models) {
@@ -629,15 +612,9 @@ export function graphics(canvas, cfg) {
     models.forEach(({ g }) => g.traverse((m) => (m.castShadow = false)))
     dispose(overlay)
     overlay = new T.Scene()
-    overlay.add(new T.HemisphereLight(0xe6efff, 0xdab68e, 1.8))
-    const s = new T.DirectionalLight(0xffdfba, 3.2)
-    s.position.set(-3, 5, 1)
-    overlay.add(s)
+    lights.equip(overlay)
     weapon = viewmodel(idx, grain)
     overlay.add(weapon.gun)
-    const rim = new T.DirectionalLight(0xc9e3ff, 2.2)
-    rim.position.set(4, 1, -4)
-    overlay.add(rim)
     fx.forEach((g) => {
       scene.remove(g)
       dispose(g)
@@ -654,6 +631,7 @@ export function graphics(canvas, cfg) {
       scale = 0.8
       resize()
     }
+    lights.quality(cfg.lighting ?? 2)
     const time = g.age
     cam.rotation.order = 'YXZ'
     cam.rotation.y = -eye.yaw
@@ -676,7 +654,10 @@ export function graphics(canvas, cfg) {
       const far = Math.hypot(dx, dz) > 6
       if (far && blocked(g.obs, eye, p, -0.4, Math.max(p.y, eye.y) + 1.92)) {
         m.g.visible = m.shadow.visible = false
-      } else m.animate(time, dt, eye)
+      } else {
+        m.animate(time, dt, eye)
+        if (m.shadow.visible) lights.contact(m.shadow, p, dt)
+      }
     })
     bag.visible = !g.duel && !g.bag.owner
     bag.position.set(g.bag.x, 0.04, g.bag.z)
@@ -733,6 +714,7 @@ export function graphics(canvas, cfg) {
     r.clear()
     r.render(scene, cam)
     if (eye !== g.me || !eye.hp) return
+    lights.weapon(overlay, cam, dt)
     weapon.pose(g, dt, cam.aspect)
     r.clearDepth()
     r.render(overlay, hand)

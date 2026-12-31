@@ -26,7 +26,13 @@ Your team wears teal armbands. Opponents wear red armbands. Win seven rounds to 
 | Cocktail or tear gas | G or T | Flame or cloud |
 | Pause | P or Esc | Top right button |
 
-If your browser blocks mouse capture, use the arrows or drag with the right mouse button. Settings include vertical field of view, aim sensitivity, bot difficulty, sound and graphics quality. Try Performance mode on slower devices.
+If your browser blocks mouse capture, use the arrows or drag with the right mouse button. Settings include vertical field of view, aim sensitivity, bot difficulty, sound and graphics quality. For slower devices try Performance graphics and Low lighting.
+
+### Lighting
+
+Open **Settings → Lighting** before a match or from the offline pause menu. Changes take effect on the next rendered frame. High is the default. Low uses a 512 px sun shadow map, a smaller sky and soft foot contacts. Medium, High and Ultra request 1024, 2048 and 4096 px respectively, add directional character shadows and enable filtered sky reflections on compatible WebGL 2 devices. Ultra allocates four times as many shadow pixels as High. Graphics controls render resolution separately.
+
+See the [lighting comparison and measurements](benchmarks/lighting/README.md) for fixed-camera captures and test conditions.
 
 ## Build and test
 
