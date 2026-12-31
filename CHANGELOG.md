@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Environment materials
+
+- Added a shared surface library, selective physically based shading and scale-aware UVs for buildings, roads, vehicles, clothing, guns and the river. Preserved the local storefronts, team colours and simulation.
+- Embedded procedural masks in the offline build. Graphics quality controls texture size and which matte surfaces use normal and roughness maps.
+- Added an F8 surface memory estimate, mip and normal tests, live graphics switching checks and [matched screenshots and timing results](benchmarks/materials/README.md).
+
 ### Daylight and shadows
 
 - Added distinct map skies, directional sunlight, local environment reflections, ground bounce and distance haze. A saved Lighting selector controls four shadow resolutions independently of Graphics.

@@ -10,6 +10,8 @@ The original project and its media were provided in `Chadabaj-Strike.zip`. The s
 | `src/actions.mp3`, `src/market.mp3` | Supplied effects sheet and market ambience credited to OpenAI Sound | Decoded action slices and looping ambience in src/main.js |
 | `src/index.html`, `src/main.js`, `src/hud.js` | Project tiger SVG, painted title, HUD and procedural sound effects | Embedded markup and JS |
 | `src/render.js`, `src/models.js`, `src/mesh.js` | Project scenery, articulated models, weapon geometry and mesh conversion | Procedural geometry and animation |
+| `tools/surface-detail.cjs`, `src/materials.js` | Original periodic surface masks, weave and water patterns. Weathered variants, normals and material channels derived locally from those patterns and the supplied 8216 and 6fc9 atlases. | Mask data and both JPEGs are embedded by build.cjs. No new third-party content. |
+| `benchmarks/materials/` | Browser captures of the same game and assets | Development comparisons only |
 | `src/lighting.js` | Original procedural daylight panoramas, cloud noise, environment lighting and character contact shader | Generated locally at runtime, no external maps or services |
 | `benchmarks/lighting/` | In-engine browser captures of the project assets credited above | Development documentation only |
 | `src/case.json`, `src/optic.json` | Project-authored equipment case and optic geometry from `tools/case.py`, using Blender and scripted triangle generation | Static imports, no runtime Blender dependency |

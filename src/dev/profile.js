@@ -1,5 +1,5 @@
 import { lightView } from './light-view'
-import { seeded, stats, GpuTimer } from './metrics.mjs'
+import { seeded, stats, GpuTimer, surfaceBytes } from './metrics.mjs'
 import { benchmark } from './scenarios'
 
 const now = () => performance.now()
@@ -36,6 +36,7 @@ function overlay() {
           (!gpu ? 'unsupported' : s.gpuSamples ? fmt(s.gpuMs) + ' ms' : 'pending'),
         r.calls + ' calls    ' + r.triangles + ' triangles',
         r.textures + ' textures   ' + r.geometries + ' geometries',
+        'Surface maps ~' + fmt(r.mapBytes / 1048576) + ' MiB',
         r.npcs + ' NPCs   ' + r.paths + ' routes/frame',
         'JS HEAP ~used/total/limit MiB',
         mem
@@ -60,6 +61,9 @@ function overlay() {
 export class Probe {
   enabled = false
   rows = []
+  surfaceMaps(textures) {
+    this.mapBytes = surfaceBytes(textures.values())
+  }
   attach(renderer) {
     this.r = renderer
     this.timer = null
@@ -118,6 +122,7 @@ export class Probe {
       calls: info.render.calls,
       triangles: info.render.triangles,
       textures: info.memory.textures,
+      mapBytes: this.mapBytes,
       geometries: info.memory.geometries,
       npcs: g.duel ? 0 : g.players.filter((p) => p !== g.me && p.hp > 0).length,
       width: gl.drawingBufferWidth,

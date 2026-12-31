@@ -46,6 +46,7 @@ const script = esbuild.buildSync({
   minify: true,
   legalComments: 'inline',
   define: {
+    SURFACE_DETAIL: JSON.stringify(require('./tools/surface-detail.cjs')()),
     SHOP_ATLAS: JSON.stringify(art('8216')),
     SURFACE_ATLAS: JSON.stringify(art('6fc9')),
     VOICES:

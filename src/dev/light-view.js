@@ -42,7 +42,7 @@ export async function lightView(probe, quality, lighting) {
       map,
       ...stats(rows),
       ...Object.fromEntries(
-        ['width', 'height', 'ratio', 'textures', 'geometries', 'heap'].map((k) => [
+        ['width', 'height', 'ratio', 'textures', 'geometries', 'heap', 'mapBytes'].map((k) => [
           k,
           rows.at(-1)[k],
         ]),

@@ -49,3 +49,7 @@ npm run benchmark -- --chromium /usr/bin/chromium --software --frames 35 --warmu
 ```
 
 For verification build both variants, run `npm run test:profile` and run `python3 tools/overlay-test.py --chromium /usr/bin/chromium`. The latter writes before and after PNGs under scratch. The tests also require the regular simulation, production build and duel checks listed in AGENTS.md.
+
+### Material memory
+
+The F8 line `Surface maps` and profile field `mapBytes` estimate GPU texture storage for the current surface library. The calculation sums RGBA8 levels down to 1 × 1 and counts shared references once. It excludes the sky, shadow buffers, decals, HUD, geometry, driver overhead and CPU image storage. See the [material comparison](materials/README.md) for details.

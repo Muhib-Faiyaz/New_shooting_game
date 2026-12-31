@@ -28,6 +28,12 @@ Your team wears teal armbands. Opponents wear red armbands. Win seven rounds to 
 
 If your browser blocks mouse capture, use the arrows or drag with the right mouse button. Settings include vertical field of view, aim sensitivity, bot difficulty, sound and graphics quality. For slower devices try Performance graphics and Low lighting.
 
+### Surface detail
+
+Use **Settings → Graphics** to select render resolution and texture detail. Performance uses 256 px base textures and reduces the shading work on matte surfaces. Balanced uses 448 px textures and keeps distant shopfronts diffuse. High uses 624 px textures and adds relief and roughness detail to the shopfronts. Changes to the texture tier take effect on deployment or resume. The browser chooses antialiasing when the renderer starts.
+
+See the [matched screenshots, performance results and texture memory estimates](benchmarks/materials/README.md). The standalone build includes all surface data.
+
 ### Lighting
 
 Open **Settings → Lighting** before a match or from the offline pause menu. Changes take effect on the next rendered frame. High is the default. Low uses a 512 px sun shadow map, a smaller sky and soft foot contacts. Medium, High and Ultra request 1024, 2048 and 4096 px respectively, add directional character shadows and enable filtered sky reflections on compatible WebGL 2 devices. Ultra allocates four times as many shadow pixels as High. Graphics controls render resolution separately.
@@ -78,7 +84,7 @@ The development workflow used the [game development router, FPS, game visuals, a
 
 ### Original build measurements
 
-The test setup used Chromium with software WebGL on Linux at 960 × 540 in the default bazaar spawn, with a rifle equipped. The median opening view drew 43 calls versus 72 in the earlier build. Median frame intervals over ten early frames were approximately 717 ms versus 450 ms on that software renderer with the final antialiasing settings. These are short virtual-machine samples. Desktop GPU, physical mobile performance and memory budgets were unmeasured. Use a browser with hardware acceleration enabled. To prioritize frame rate, choose Performance before starting a match. The graphics mode controls resolution. The browser selects antialiasing when it creates the first WebGL context, so reload after saving Performance to disable it.
+The test setup used Chromium with software WebGL on Linux at 960 × 540 in the default bazaar spawn, with a rifle equipped. The median opening view drew 43 calls versus 72 in the earlier build. Median frame intervals over ten early frames were approximately 717 ms versus 450 ms on that software renderer with the final antialiasing settings. These are short virtual-machine samples. Desktop GPU, physical mobile performance and memory budgets were unmeasured. Use a browser with hardware acceleration enabled. To prioritize frame rate, choose Performance before starting a match. Graphics controls resolution and material detail. The browser selects antialiasing when it creates the first WebGL context, so reload after saving Performance to disable it.
 
 The cadence test uses a large test magazine to isolate timing. It recorded 82 shots over 10 seconds each at simulated 30, 60 and 144 FPS. At the default 67° vertical field of view, sighted sensitivity is 59.5% of hip sensitivity. The following ideal close-range figures assume 100 HP, body hits and no misses. Time starts at the first hit. The rifle targets a mid-speed tactical encounter. The pistol and bat trade speed for price, and heavy close-range weapons can finish an encounter in one hit.
 

@@ -1,5 +1,6 @@
 import { lighting } from './lighting'
-import { geometry } from './mesh'
+import { geometry, metricUV } from './mesh'
+import { surfaces, materialLibrary, dirt } from './materials'
 import caseParts from './case.json'
 import { human, viewmodel } from './models'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -27,43 +28,74 @@ function group(parent, x = 0, y = 0, z = 0) {
 const unit = new T.BoxGeometry(),
   drum = new T.CylinderGeometry(0.5, 0.5, 1, 12),
   ball = new T.IcosahedronGeometry(0.54, 1)
-function part(parent, color, x, y, z, w, h, d, geo = unit) {
+// Construction meshes only carry a tag until the static batches are sealed.
+const marker = new T.MeshBasicMaterial()
+function part(parent, color, x, y, z, w, h, d, geo = unit, surface = 'props') {
   if ([x, y, z, w, h, d].some((a) => !isFinite(a)))
     throw Error('Bad dimensions ' + [x, y, z, w, h, d])
-  const obj = new T.Mesh(geo, new T.MeshLambertMaterial({ color, flatShading: true }))
+  const obj = new T.Mesh(geo, marker)
+  obj.userData = { color, surface }
   obj.position.set(x, y, z)
   obj.scale.set(w, h, d)
   parent.add(obj)
   return obj
 }
-function batch(obj, surface) {
+function batch(obj, library) {
   obj.updateWorldMatrix(true, true)
-  let inv = obj.matrixWorld.clone().invert(),
-    all = [],
+  const inv = obj.matrixWorld.clone().invert(),
+    groups = new Map(),
     skip = []
   obj.traverse((m) => {
-    if (!m.isMesh || (surface ? m.material !== surface : m.material.map)) return
+    if (m.material !== marker) return
+    const { color, surface } = m.userData
+    const spec = surfaces[surface],
+      mat = library.get(surface)
     const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
     geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, m.matrixWorld))
-    const n = geo.attributes.position.count,
-      v = new Float32Array(n * 3)
-    for (let i = 0; i < n; i++) m.material.color.toArray(v, i * 3)
-    geo.setAttribute('color', new T.BufferAttribute(v, 3))
-    all.push(geo)
+    const { position, normal, uv } = geo.attributes,
+      n = position.count
+    const tint = new T.Color(color)
+    const rgb = new Float32Array(n * 3),
+      response = spec?.batch ? new Float32Array(n * 2) : null
+    const variation =
+      spec?.tile !== undefined
+        ? 0.88 + 0.19 * dirt(position.getX(0) * 13, position.getZ(0) * 17)
+        : 1
+    for (let i = 0; i < n; i++) {
+      const y = position.getY(i)
+      const soil = spec && surface !== 'water' ? Math.max(0, 1 - y / 1.5) : 0
+      // Scuffs follow the bevels on curved bodywork. Lower panels collect road dirt.
+      const bevel =
+        1 - Math.max(Math.abs(normal.getX(i)), Math.abs(normal.getY(i)), Math.abs(normal.getZ(i)))
+      const wear = surface === 'paint' ? bevel * 0.31 : 0
+      const sky = surface === 'glass' ? 0.46 + uv.getY(i) * 1.12 : 1
+      const shade = variation * (1 - soil * 0.26) * sky
+      rgb[3 * i] = tint.r * shade + wear
+      rgb[3 * i + 1] = tint.g * shade + wear * 0.91
+      rgb[3 * i + 2] = tint.b * shade + wear * 0.76
+      if (response) {
+        response[i * 2] = Math.min(1, spec.rough + soil * 0.16)
+        response[i * 2 + 1] = spec.metal
+      }
+    }
+    if (spec?.span) metricUV(geo, ...spec.span)
+    if (surface === 'corrugated' || surface === 'wood') {
+      const phase = dirt(m.position.x * 7 + position.getX(0) * 11, position.getZ(0) * 8)
+      for (let i = 0; i < n; i++) uv.setXY(i, uv.getX(i) + phase, uv.getY(i) + phase * 0.53)
+    }
+    geo.setAttribute('color', new T.BufferAttribute(rgb, 3))
+    if (response) geo.setAttribute('response', new T.BufferAttribute(response, 2))
+    if (!groups.has(mat)) groups.set(mat, [])
+    groups.get(mat).push(geo)
     skip.push(m)
   })
-  skip.forEach((m) => {
-    m.parent.remove(m)
-    if (!surface) m.material.dispose()
-  })
-  if (!all.length) return
-  let res = new T.Mesh(
-    mergeGeometries(all),
-    surface || new T.MeshLambertMaterial({ vertexColors: true }),
-  )
-  res.castShadow = res.receiveShadow = true
-  obj.add(res)
-  return res
+  for (const m of skip) m.removeFromParent()
+  for (const [mat, parts] of groups) {
+    const mesh = new T.Mesh(mergeGeometries(parts), mat)
+    mesh.castShadow = mat.userData.surface !== 'water'
+    mesh.receiveShadow = true
+    obj.add(mesh)
+  }
 }
 function texture(w, h, draw) {
   let c = document.createElement('canvas')
@@ -98,48 +130,15 @@ const atlasImages = [SHOP_ATLAS, SURFACE_ATLAS].map((url) => {
   im.src = url
   return im
 })
-function tile(page, id) {
-  const im = atlasImages[page]
-  const tex = texture(624, 624, (c) => {
-    const w = im.width / 2,
-      h = im.height / 2
-    c.drawImage(im, (id % 2) * w + 2, Math.floor(id / 2) * h + 2, w - 4, h - 4, 0, 0, 624, 624)
-  })
-  tex.wrapS = tex.wrapT = T.RepeatWrapping
-  return tex
-}
-let finish, grain
-function surfaces() {
-  grain = tile(1, 3)
-  const textures = [0, 1, 2, 3]
-    .map((i) => tile(0, i))
-    .concat([tile(1, 0), tile(1, 1), tile(1, 2), grain])
-  finish = textures.map((map, i) =>
-    i === 7
-      ? new T.MeshStandardMaterial({
-          map,
-          vertexColors: true,
-          color: 0xd1ceb8,
-          roughness: 0.62,
-          metalness: 0.32,
-        })
-      : new T.MeshLambertMaterial({ map, vertexColors: true }),
-  )
-}
+const fronts = ['plaster', 'mint', 'brick', 'blue']
 function face(g, index, x, y, z, w, h, bottom = 0, top = 1) {
   const geo = new T.PlaneGeometry(w, h),
     uv = geo.attributes.uv
   for (let i = 0; i < 4; i++) uv.setY(i, bottom + (top - bottom) * uv.getY(i))
-  const m = new T.Mesh(geo, finish[index])
-  m.position.set(x, y, z)
-  g.add(m)
+  part(g, 0xffffff, x, y, z, 1, 1, 1, geo, fronts[index])
 }
-function stone(g, x, y, z, w, h, d, id = 5) {
-  const m = new T.Mesh(unit, finish[id])
-  m.position.set(x, y, z)
-  m.scale.set(w, h, d)
-  g.add(m)
-  return m
+function stone(g, x, y, z, w, h, d, surface = 'concrete') {
+  return part(g, 0xffffff, x, y, z, w, h, d, unit, surface)
 }
 function shop(root, o, id, mapId) {
   const { x, z, w, d, h } = o,
@@ -170,6 +169,15 @@ function shop(root, o, id, mapId) {
       b = (j % 2 ? w : d) / 2,
       n = (id * 7 + j + (x > 0 ? 1 : 0)) % 4
     face(f, n, 0, storey * 0.5, b + 0.01, width, storey, 0, 0.499)
+    if ((id + j) % 4 === 1 && width >= 6) {
+      // Recessed service entrance inside the shutter, below the Bangla sign.
+      const dx = width * 0.24
+      part(f, dark, dx, 1.04, b + 0.033, 1.19, 2.08, 0.045)
+      stone(f, dx, 1.03, b + 0.065, 1.06, 1.91, 0.036, 'wood')
+      for (const y of [0.32, 1.73])
+        part(f, steel, dx, y, b + 0.09, 0.98, 0.06, 0.016, unit, 'steel')
+      part(f, 0xb6a080, dx - 0.36, 1.02, b + 0.115, 0.045, 0.21, 0.052, unit, 'steel')
+    }
     for (let k = 1; k < floors; k++) {
       face(f, (n + k - 1) % 4, 0, storey * (k + 0.5), b + 0.01, width, storey, 0.5, 0.999)
       const y = storey * k,
@@ -224,8 +232,8 @@ function car(g, type, w, d, h, id) {
   if (rick || type === 'cng') {
     const cycle = rick,
       body = cycle ? 0x7d3126 : 0x266347
-    const shell = (c, x, y, z, w, h, d, r) =>
-      part(g, c, x, y, z, 1, 1, 1, new RoundedBoxGeometry(w, h, d, 1, r))
+    const shell = (c, x, y, z, w, h, d, r, surface = 'paint') =>
+      part(g, c, x, y, z, 1, 1, 1, new RoundedBoxGeometry(w, h, d, 1, r), surface)
     for (let s of [-1, 1, 0]) {
       const x = s * w * 0.416,
         z = s ? -d * 0.273 : d * 0.36
@@ -240,6 +248,7 @@ function car(g, type, w, d, h, id) {
         1,
         1,
         new T.TorusGeometry(radius - 0.049, cycle ? 0.038 : 0.079, 6, 20),
+        'rubber',
       ).rotation.y = pi / 2
       part(g, 0x817866, x, radius, z, 0.47, cycle ? 0.071 : 0.168, 0.47, drum).rotation.z = pi / 2
       for (let l = 0; l < 8; l++)
@@ -250,7 +259,7 @@ function car(g, type, w, d, h, id) {
     shell(cycle ? 0xae7034 : 0x0b5943, 0, 1.04, -0.489, w * 0.982, 0.815, d * 0.683, 0.13)
     shell(cycle ? 0x793332 : 0x2c302d, 0, 1.87, -0.36, w, 0.45, d * 0.72, 0.21)
     shell(body, 0, 0.848, 0.94, w * 0.699, 0.821, 0.515, 0.192)
-    shell(0x243537, 0, 1.45, 0.835, w * 0.694, 0.71, 0.097, 0.04).rotation.x = -0.19
+    shell(0x243537, 0, 1.45, 0.835, w * 0.694, 0.71, 0.097, 0.04, 'glass').rotation.x = -0.19
     shell(dark, 0, 1.89, 0.69, w * 0.759, 0.159, 0.334, 0.071)
     for (let s of [-1, 1]) {
       part(g, steel, s * w * 0.341, 1.447, 0.861, 0.056, 0.845, 0.05, drum).rotation.x = -0.19
@@ -270,16 +279,54 @@ function car(g, type, w, d, h, id) {
     for (let l of [-1, 1]) {
       const x = k * w * 0.46,
         z = l * d * 0.32
-      part(g, dark, x, wheel, z, wheel * 2, 0.26, wheel * 2, drum).rotation.z = pi / 2
-      part(g, cream, x + k * 0.14, wheel, z, wheel * 1.14, 0.04, wheel * 1.14, drum).rotation.z =
-        pi / 2
+      part(g, dark, x, wheel, z, wheel * 2, 0.26, wheel * 2, drum, 'rubber').rotation.z = pi / 2
+      part(
+        g,
+        0x888783,
+        x + k * 0.14,
+        wheel,
+        z,
+        wheel * 1.14,
+        0.04,
+        wheel * 1.14,
+        drum,
+        'steel',
+      ).rotation.z = pi / 2
+      // Recessed rim and raised steel hub share the vehicle material batch.
+      for (const [tint, diameter, offset] of [
+        [0x37393d, 0.87, 0.165],
+        [0x90918e, 0.46, 0.183],
+      ])
+        part(
+          g,
+          tint,
+          x + k * offset,
+          wheel,
+          z,
+          wheel * diameter,
+          0.022,
+          wheel * diameter,
+          drum,
+          'steel',
+        ).rotation.z = pi / 2
     }
-  part(g, paint, 0, h * 0.36, 0, 1, 1, 1, new RoundedBoxGeometry(w, h * 0.37, d, 1, 0.116))
+  part(g, paint, 0, h * 0.36, 0, 1, 1, 1, new RoundedBoxGeometry(w, h * 0.37, d, 1, 0.116), 'paint')
   part(g, gold, 0, h * 0.47, 0, w + 0.05, 0.11, d + 0.07)
-  part(g, glass, 0, h * 0.74, -d * 0.04, w * 0.96, h * 0.43, d * 0.91)
+  part(g, glass, 0, h * 0.74, -d * 0.04, w * 0.96, h * 0.43, d * 0.91, unit, 'glass')
   part(g, van ? 0xf1dbad : dark, 0, h * 0.96, -d * 0.04, w, 0.19, d * 0.94)
   for (let j = 0; j <= Math.floor(d); j++)
-    part(g, paint, 0, h * 0.73, d * 0.91 * (j / Math.floor(d) - 0.54), w * 0.98, h * 0.42, 0.09)
+    part(
+      g,
+      paint,
+      0,
+      h * 0.73,
+      d * 0.91 * (j / Math.floor(d) - 0.54),
+      w * 0.98,
+      h * 0.42,
+      0.09,
+      unit,
+      'paint',
+    )
   for (let k of [-1, 1]) {
     part(g, cream, k * w * 0.34, h * 0.33, d * 0.509, w * 0.19, 0.19, 0.11)
     part(g, red, k * w * 0.34, h * 0.33, -d * 0.509, w * 0.15, 0.18, 0.09)
@@ -304,16 +351,25 @@ function link(g, a, b, c, r) {
   let p = part(g, c, m.x, m.y, m.z, r, v.length(), r)
   p.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize())
 }
-function street(scene, obs, id) {
+function street(scene, obs, id, library) {
   let root = group(scene)
-  const ground = tile(1, id === 2 ? 2 : 0)
-  ground.wrapS = ground.wrapT = T.RepeatWrapping
-  ground.repeat.set(8, 8)
+  const road = ['dust', 'asphalt', 'wood'][id]
   if (id === 2) {
-    part(root, 0x1f9aaf, 0, -0.47, 0, 46, 0.2, 6.2)
+    part(root, 0x185c62, 0, -0.47, 0, 46, 0.2, 6.2, unit, 'water')
     for (const x of [-14, 0, 14]) {
       for (let k = -9; k <= 9; k++)
-        part(root, k % 2 ? 0xad7644 : 0xc78c55, x, -0.04, k * 0.355, x === 0 ? 12 : 18, 0.11, 0.342)
+        part(
+          root,
+          k % 2 ? 0xffe8d1 : 0xfff8f2,
+          x,
+          -0.04,
+          k * 0.355,
+          x === 0 ? 12 : 18,
+          0.11,
+          0.342,
+          unit,
+          'wood',
+        )
       for (let side of [-1, 1]) {
         part(root, 0x6e442f, x + side * (x === 0 ? 5.9 : 8.9), 0.035, 0, 0.18, 0.15, 6.85)
       }
@@ -332,7 +388,7 @@ function street(scene, obs, id) {
   }
   const floor = new T.Mesh(
     new T.PlaneGeometry(46.4, id === 2 ? 20.2 : 46.4, 68, 68),
-    new T.MeshLambertMaterial({ map: ground, vertexColors: true }),
+    library.get(road),
   )
   const pts = floor.geometry.attributes.position
   const shades = new Float32Array(pts.count * 3)
@@ -350,14 +406,37 @@ function street(scene, obs, id) {
         1 - 0.55 * Math.exp(-dist * 3) - 0.23 * Math.exp(-dist / Math.min(2.4, o.h * 0.62)),
       )
     }
-    shades.fill(shade, i * 3, i * 3 + 3)
+    const patch = dirt(x * 3, z * 3)
+    const [u, v] = surfaces[road].span
+    const offset = id === 2 ? 0 : 0.24 * (patch - 0.5)
+    floor.geometry.attributes.uv.setXY(i, x / u + offset, -z / v + offset)
+    shade *= 0.66 + patch * 0.64
+    if (id === 1) {
+      const tracks = Math.abs(((Math.abs(x) + 1) % 4) - 2)
+      shade *= 1 - 0.24 * Math.exp(-tracks * tracks * 5)
+    }
+    if (id === 2) shade *= 1.22
+    shades.set([shade * (1 + 0.1 * patch), shade, shade * (0.98 - 0.16 * patch)], i * 3)
   }
   floor.geometry.setAttribute('color', new T.BufferAttribute(shades, 3))
   floor.rotation.x = -pi / 2
   floor.receiveShadow = true
   scene.add(floor)
   if (id === 2) {
-    ground.repeat.y = 3.45
+    // Shallow wet silt along the outside edge of the landing.
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) {
+        const silt = new T.PlaneGeometry(1.75, 19.8, 3, 36).rotateX(-pi / 2)
+        const p = silt.attributes.position
+        for (let i = 0; i < p.count; i++) {
+          const k = dirt(p.getZ(i) * 5, side * end * 13)
+          p.setY(i, 0.012 + 0.02 * k)
+          p.setX(i, p.getX(i) * (1.06 - k * 0.58))
+        }
+        silt.computeVertexNormals()
+        part(root, 0xffffff, side * 22.5, 0, end * 13.2, 1, 1, 1, silt, 'mud')
+      }
+    }
     floor.position.z = 13.1
     let other = floor.clone()
     other.position.z = -13.1
@@ -369,7 +448,7 @@ function street(scene, obs, id) {
       g = group(root, x, 0, z)
     if (type === 'shop') shop(root, o, i, id)
     else if (type === 'wall' || type === 'dock') {
-      stone(g, 0, h / 2, 0, w, h, d, type === 'dock' ? 6 : 5)
+      stone(g, 0, h / 2, 0, w, h, d, type === 'dock' ? 'wood' : 'concrete')
       stone(g, 0, h, 0, w + 0.05, 0.075, d + 0.04)
     } else if (type === 'sacks') {
       for (let j = 0; j < 3; j++)
@@ -391,16 +470,26 @@ function street(scene, obs, id) {
         part(g, parseInt(color, 16), 0, 0, 0, w, h, d, geo)
       }
     } else if (type === 'cargo') {
-      stone(g, 0, h / 2, 0, w, h, d, type === 'cargo' ? 7 : 6)
+      stone(g, 0, h / 2, 0, w, h, d, 'corrugated')
       for (let k of [-1, 1]) {
         for (let j of [-1, 1]) {
-          stone(g, k * (w / 2 - 0.06), h / 2, j * (d / 2 - 0.06), 0.161, h, 0.161, 6)
+          part(
+            g,
+            0xa19f95,
+            k * (w / 2 - 0.06),
+            h / 2,
+            j * (d / 2 - 0.06),
+            0.161,
+            h,
+            0.161,
+            unit,
+            'steel',
+          )
         }
-        stone(g, 0, h / 2 + k * (h / 2 - 0.14), 0, w + 0.05, 0.16, d + 0.06, 6)
+        part(g, 0x898984, 0, h / 2 + k * (h / 2 - 0.14), 0, w + 0.05, 0.16, d + 0.06, unit, 'steel')
       }
-      if (type === 'cargo')
-        for (let j = 0; j < 15; j++)
-          part(g, 0x534c43, 0, h / 2, ((j - 7) * d) / 15, w + 0.05, h * 0.95, 0.06)
+      for (let j = 0; j < 15; j++)
+        part(g, 0x534c43, 0, h / 2, ((j - 7) * d) / 15, w + 0.05, h * 0.95, 0.06, unit, 'steel')
     } else {
       if (x < 0) g.rotation.y = pi
       car(g, type, w, d, h, i)
@@ -425,12 +514,12 @@ function street(scene, obs, id) {
       part(g, dark, 0, 6.85, 0, 0.2, 0.15, 1.8)
     }
     if (id === 2) {
-      part(root, 0x189fb6, side * 35, -0.38, 0, 24, 0.15, 60)
+      part(root, 0x225962, side * 35, -0.38, 0, 24, 0.15, 60, unit, 'water')
       const ship = group(root, side * 31, 0, 2)
       part(ship, green, 0, 0.6, 0, 6, 1.9, 23)
       for (let j = 0; j < 3; j++) {
         part(ship, cream, 0, j * 2 + 1.8, 0, 6, 0.44, 22)
-        part(ship, glass, 0, j * 2 + 2.75, 0, 5, 1.55, 21)
+        part(ship, glass, 0, j * 2 + 2.75, 0, 5, 1.55, 21, unit, 'glass')
         for (let k = -10; k <= 10; k += 2) part(ship, cream, 0, j * 2 + 2.75, k, 5.8, 1.6, 0.14)
       }
       part(ship, red, 0, 8, 0, 6, 0.22, 22)
@@ -525,15 +614,16 @@ function street(scene, obs, id) {
       size * 0.55,
     ).rotation.y = i * 31
   }
-  batch(root)
-  for (let mat of finish) batch(root, mat)
+  batch(root, library)
 }
 function dispose(scene) {
   scene?.traverse((m) => {
     if (m.isMesh || m.isSprite) {
       if (!m.isSprite) m.geometry.dispose()
-      if (m.material.map !== grain) m.material.map?.dispose()
-      m.material.dispose()
+      if (!m.material.userData.surface) {
+        m.material.map?.dispose()
+        m.material.dispose()
+      }
     }
     if (m.shadow) m.shadow.dispose()
   })
@@ -548,6 +638,7 @@ export function graphics(canvas, cfg) {
   r.shadowMap.autoUpdate = false
   r.autoClear = false
   let scene,
+    library,
     lights,
     overlay,
     bag,
@@ -559,6 +650,17 @@ export function graphics(canvas, cfg) {
   const cam = new T.PerspectiveCamera(72, 1, 0.04, 120),
     hand = new T.PerspectiveCamera(64, 1, 0.015, 4)
   function resize() {
+    if (library && library.quality !== cfg.quality) {
+      const old = library
+      library = materialLibrary(atlasImages, cfg.quality, r.capabilities.getMaxAnisotropy())
+      for (const root of [scene, overlay])
+        root?.traverse((m) => {
+          const key = m.material?.userData.surface
+          if (key) m.material = library.get(key)
+        })
+      old.dispose()
+    }
+    PROFILE: if (library) cfg.probe?.surfaceMaps(library.textures)
     const w = innerWidth,
       h = innerHeight
     r.setPixelRatio(
@@ -576,12 +678,12 @@ export function graphics(canvas, cfg) {
   function make(obs) {
     scene?.background.dispose()
     dispose(scene)
-    grain?.dispose()
+    library?.dispose()
     scene = new T.Scene()
-    surfaces()
+    library = materialLibrary(atlasImages, cfg.quality, r.capabilities.getMaxAnisotropy())
     lights = lighting(r, scene, obs, cfg.map)
     lights.quality(cfg.lighting ?? 2)
-    street(scene, obs, cfg.map)
+    street(scene, obs, cfg.map, library)
     models = []
     fx = []
     bag = group(scene)
@@ -600,7 +702,8 @@ export function graphics(canvas, cfg) {
       )
     part(bag, gold, 0, 0.263, 0, 0.191, 0.165, 0.56)
     part(bag, dark, 0, 0.519, 0, 1, 1, 1, new T.TorusGeometry(0.134, 0.02, 6, 16))
-    batch(bag).castShadow = false
+    batch(bag, library)
+    bag.traverse((m) => (m.castShadow = false))
   }
   function load(players, idx) {
     for (const m of models) {
@@ -608,12 +711,12 @@ export function graphics(canvas, cfg) {
       dispose(m.g)
       dispose(m.shadow)
     }
-    models = players.map((p) => human(scene, p, grain))
+    models = players.map((p) => human(scene, p, library.get('fabric')))
     models.forEach(({ g }) => g.traverse((m) => (m.castShadow = false)))
     dispose(overlay)
     overlay = new T.Scene()
     lights.equip(overlay)
-    weapon = viewmodel(idx, grain)
+    weapon = viewmodel(idx, library.get('gunmetal'))
     overlay.add(weapon.gun)
     fx.forEach((g) => {
       scene.remove(g)
@@ -633,6 +736,7 @@ export function graphics(canvas, cfg) {
     }
     lights.quality(cfg.lighting ?? 2)
     const time = g.age
+    library.update(time)
     cam.rotation.order = 'YXZ'
     cam.rotation.y = -eye.yaw
     cam.rotation.x = eye.pitch + (eye === g.me ? g.recoil : 0)

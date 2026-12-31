@@ -1,5 +1,6 @@
 import { actorShadow } from './lighting'
-import { geometry } from './mesh'
+import { geometry, metricUV } from './mesh'
+import { surfaces } from './materials'
 import dial from './optic.json'
 // Local coordinates in metres. The view model points down -Z, like the camera.
 import * as T from 'three'
@@ -23,10 +24,18 @@ function node(parent, x = 0, y = 0, z = 0) {
 // Bake attachments per joint. Keep the normal and surface tint of each vertex.
 function section(parent, material, hi = false) {
   const objects = []
+  // A section can mix glove, sleeve, stock and barrel in a single joint.
+  let fabric = false
   function add(geometry, color, x, y, z) {
     const a = new T.Object3D()
     a.position.set(x, y, z)
-    objects.push({ a, geometry, color })
+    const finish =
+      !hi || fabric
+        ? 'fabric'
+        : [black, carbon, leather, 0xb38658, 0x674c35, 0x7e3726].includes(color)
+          ? 'polymer'
+          : 'gunmetal'
+    objects.push({ a, geometry, color, finish })
     return a
   }
   function box(c, x, y, z, w, h, d, r = 0) {
@@ -70,13 +79,23 @@ function section(parent, material, hi = false) {
     return add(geo, c, 0, 0, 0)
   }
   function seal() {
-    const geos = objects.map(({ a, geometry, color }) => {
+    const geos = objects.map(({ a, geometry, color, finish }) => {
       a.updateMatrix()
       let geo = geometry.index ? geometry.toNonIndexed() : geometry
       geo.applyMatrix4(a.matrix)
       const n = geo.attributes.position.count,
         colors = new Float32Array(n * 3)
-      let base = new T.Color(color)
+      const base = new T.Color(color)
+      const spec = surfaces[finish]
+      if (hi) {
+        const response = new Float32Array(n * 2)
+        for (let i = 0; i < n; i++) {
+          response[i * 2] = spec.rough
+          response[i * 2 + 1] = spec.metal
+        }
+        geo.setAttribute('response', new T.BufferAttribute(response, 2))
+      }
+      metricUV(geo, ...spec.span)
       for (let i = 0; i < n; i++) {
         const shade = hi ? 1 : 0.91 + 0.09 * Math.sin(geo.attributes.position.getY(i) * 42)
         colors.set([base.r * shade, base.g * shade, base.b * shade], i * 3)
@@ -89,39 +108,20 @@ function section(parent, material, hi = false) {
     parent.add(m)
     return m
   }
-  return { oval, box, pipe, add, form, seal }
-}
-function finish(map, hi) {
-  let mat = hi
-    ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0.24 })
-    : new T.MeshLambertMaterial({ vertexColors: true })
-  // The metal photograph supplies fine wear and textile mottling over the base colours.
-  mat.map = map
-  mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
- vec3 grain=texture2D(map, vMapUv).rgb;
- diffuseColor.rgb*= clamp(.58+grain*3.8,vec3(.57),vec3(1.65));
- `,
-    )
-    // Fabric and skin pick up diffuse sky at grazing angles. Work in
-    // linear light before fog/ACES so team colours stay visible in shade.
-    if (!hi)
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>
-       float edge = 1.0 - saturate(dot(normal,normalize(vViewPosition)));
-       reflectedLight.indirectDiffuse *= 1.42 + .65 * edge * edge;
-       reflectedLight.indirectDiffuse += vec3(.014,.018,.022)*edge*edge;
-      `,
-      )
+  return {
+    oval,
+    box,
+    pipe,
+    add,
+    form,
+    seal,
+    cloth(value) {
+      fabric = value
+    },
   }
-  return mat
 }
-export function human(scene, p, grain) {
-  const mat = finish(grain, false),
-    g = node(scene),
+export function human(scene, p, mat) {
+  const g = node(scene),
     body = node(g, 0, 0.94),
     rig = section(body, mat)
   const { pipe, oval, box, form } = rig
@@ -326,9 +326,8 @@ export function human(scene, p, grain) {
   return { g, shadow, animate }
 }
 
-export function viewmodel(index, grain) {
+export function viewmodel(index, mat) {
   const gun = node(),
-    mat = finish(grain, true),
     rig = section(gun, mat, true)
   const { pipe, box, oval, add } = rig
   const long = index === 1 || index === 2,
@@ -338,6 +337,7 @@ export function viewmodel(index, grain) {
     slide = node(gun),
     slideRig = section(slide, mat, true)
   const arm = (p, q, s) => {
+    rig.cloth(true)
     const u = vec(...p),
       v = vec(...q)
     const at = (t) => u.clone().lerp(v, t).toArray()
@@ -367,6 +367,7 @@ export function viewmodel(index, grain) {
     }
     oval(carbon, q[0] - s * 0.012, q[1] + 0.04, q[2] + 0.012, 0.044, 0.041, 0.089).rotation.x =
       -0.38
+    rig.cloth(false)
   }
   arm([0.158, -0.264, 0.287], [0.029, -0.09, -0.024], 1)
   if (!melee) {

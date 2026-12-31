@@ -19,3 +19,26 @@ export function geometry(coords) {
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   return geo
 }
+
+// Project each triangle on its dominant plane after scaling to metres. Use
+// one plane for all three corners, including bevels with smooth normals.
+export function metricUV(geo, width, height = width) {
+  const { position: p, uv } = geo.attributes
+  const a = new T.Vector3(),
+    b = new T.Vector3(),
+    c = new T.Vector3()
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i)
+    b.fromBufferAttribute(p, i + 1).sub(a)
+    c.fromBufferAttribute(p, i + 2).sub(a)
+    b.cross(c)
+    const x = Math.abs(b.x),
+      y = Math.abs(b.y),
+      z = Math.abs(b.z)
+    const side = x > y && x > z,
+      top = y >= x && y > z
+    for (let j = i; j < i + 3; j++) {
+      uv.setXY(j, (side ? p.getZ(j) : p.getX(j)) / width, (top ? -p.getZ(j) : p.getY(j)) / height)
+    }
+  }
+}

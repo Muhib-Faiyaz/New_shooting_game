@@ -71,3 +71,19 @@ export class GpuTimer {
     this.active = null
   }
 }
+
+// Surface library textures are RGBA8. Include all mip levels, counting
+// aliases such as ORM once. This excludes driver padding and framebuffers.
+export function surfaceBytes(textures) {
+  let total = 0
+  for (const texture of new Set(textures)) {
+    let { width, height } = texture.image
+    for (;;) {
+      total += 4 * width * height
+      if (!texture.generateMipmaps || (width === 1 && height === 1)) break
+      width = Math.max(1, width >> 1)
+      height = Math.max(1, height >> 1)
+    }
+  }
+  return total
+}
