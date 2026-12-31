@@ -91,3 +91,9 @@ The project uses simplified 3D models and collision shapes. Bots fight and play 
 Create a Node Web Service from main with one instance, build command `npm ci && npm run build`, and start command `npm start`. Render supplies PORT.
 
 For a one-time ElevenLabs build, set the two voice variables described above and run `npm run build:voices` in a trusted development environment. Successful clips are cached by voice, model and script so an interrupted run can resume. Listen to the six numbered files under scratch/voices before publishing. To use the approved audio on Render, copy scratch/voices/pack.json to src/announcer.json and commit that file if you have distribution rights. The normal build uses the committed audio automatically. This keeps API credentials and repeated generation charges out of Render deployments.
+
+## Development profiling
+
+Run `npm run start:profile`, start a match and press **F8** to toggle the developer panel. Append `?seed=42` to a profile URL for repeatable offline random choices. The production build removes the profiling hooks and dashboard.
+
+For automated offline captures install Python Playwright and Chromium, then run `npm run benchmark`. See [measurement definitions and options](benchmarks/README.md), [the cloud baseline](benchmarks/baseline.md) and [raw data](benchmarks/baseline.json). To verify, run `npm test`, `npm run build`, `npm run test:online`, `npm run build:profile` and `npm run test:profile`.

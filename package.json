@@ -9,7 +9,11 @@
     "start": "node server.cjs",
     "test:online": "node tools/duel-test.cjs",
     "voices": "node tools/voices.mjs",
-    "build:voices": "npm run voices && USE_ELEVENLABS=1 npm run build"
+    "build:voices": "npm run voices && USE_ELEVENLABS=1 npm run build",
+    "build:profile": "node build.cjs --profile",
+    "benchmark": "npm run build:profile && python3 tools/benchmark.py",
+    "test:profile": "node tools/profile-test.mjs",
+    "start:profile": "npm run build && npm run build:profile && node server.cjs --profile"
   },
   "keywords": [],
   "author": "",

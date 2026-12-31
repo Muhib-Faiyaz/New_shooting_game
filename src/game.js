@@ -4,6 +4,7 @@ import { graphics } from './render'
 import { display } from './hud'
 export function game(api) {
   const { cfg, icon, open } = api
+  PROFILE: require('./dev/profile').install(api)
   const sim = simulation(api),
     g = sim.state
   const canvas = document.querySelector('#world'),
@@ -19,6 +20,7 @@ export function game(api) {
     aim = null
   pauseButton.innerHTML = icon('Pause')
   function stop() {
+    PROFILE: cfg.probe.reset()
     running = false
     cancelAnimationFrame(frame)
     g.keys = {}
@@ -227,6 +229,7 @@ export function game(api) {
   }
   function tick(t) {
     if (!running) return
+    PROFILE: cfg.probe.begin()
     let dt = Math.min(0.14, (t - last) / 1000)
     last = t
     if (connection) {
@@ -269,8 +272,10 @@ export function game(api) {
         step -= d
       }
     }
+    PROFILE: cfg.probe.submit()
     const eye = g.me.hp ? g.me : g.players.find((p) => p.us && p.hp) || g.me
     gfx.draw(g, eye, zoom, dt)
+    PROFILE: cfg.probe.end(g)
     hud.draw(g, eye, gfx, sim)
     frame = requestAnimationFrame(tick)
   }

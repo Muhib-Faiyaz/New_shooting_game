@@ -528,6 +528,7 @@ function dispose(scene) {
 }
 export function graphics(canvas, cfg) {
   const r = new T.WebGLRenderer({ canvas, antialias: cfg.quality !== 0, alpha: false })
+  PROFILE: cfg.probe?.attach(r)
   r.shadowMap.enabled = true
   r.shadowMap.type = T.PCFShadowMap
   r.toneMapping = T.ACESFilmicToneMapping

@@ -1,6 +1,6 @@
 import { dist, layout, sites, blocked, inside, navigation } from './levels'
 import { gear } from './data'
-const { sin, cos, atan2, max, min, random } = Math
+const { sin, cos, atan2, max, min } = Math
 const dir = (a, b) => atan2(b.x - a.x, a.z - b.z)
 const clamp = (a, l, h) => max(l, min(h, a))
 const wrap = (a) => atan2(sin(a), cos(a))
@@ -9,7 +9,7 @@ export function zoomScale(fov, blend) {
   const rad = Math.PI / 360
   return Math.tan((fov + (43 - fov) * blend) * rad) / Math.tan(fov * rad)
 }
-export function simulation({ cfg, sound, speak, playClip = () => false }) {
+export function simulation({ cfg, sound, speak, random = Math.random, playClip = () => false }) {
   const g = { keys: {} }
   let obs, route
   const selected = (i) => (i < 5 ? g.gun === i : g.items[i])
@@ -400,6 +400,7 @@ export function simulation({ cfg, sound, speak, playClip = () => false }) {
         }
       } else if (!carry && !target && p.lastSeen?.until > g.age) dest = p.lastSeen
       p.destination = dest
+      PROFILE: cfg.probe?.path()
       p.next = route(p, dest)
     }
     const target = p.target?.hp && visible(p, p.target) ? p.target : null
@@ -494,8 +495,11 @@ export function simulation({ cfg, sound, speak, playClip = () => false }) {
       p.wait = p === me && (key.fire || key.Space) ? max(-dt, p.wait - dt) : max(0, p.wait - dt)
       for (let z of g.zones) if (z.kind === 5 && !p.us && dist(p, z) < 2.8) hurt(p, dt * 49, me)
       if (!p.hp) continue
-      if (p !== me) bot(p, dt)
-      else {
+      if (p !== me) {
+        PROFILE: cfg.probe?.beginAI()
+        bot(p, dt)
+        PROFILE: cfg.probe?.endAI()
+      } else {
         p.yaw += ((key.ArrowRight || 0) - (key.ArrowLeft || 0)) * dt * 1.86
         p.pitch = clamp(p.pitch + ((key.ArrowUp || 0) - (key.ArrowDown || 0)) * dt, -1.25, 1.25)
         const dx = (key.KeyD || 0) - (key.KeyA || 0) + (key.x || 0),

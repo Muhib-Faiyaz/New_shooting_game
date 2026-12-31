@@ -2,6 +2,9 @@ const fs = require('fs'),
   esbuild = require('esbuild'),
   read = (p) => fs.readFileSync(p, 'utf8')
 const uri = (type, p) => 'data:' + type + ';base64,' + fs.readFileSync(p).toString('base64')
+const dev = process.argv.includes('--profile')
+const output = dev ? 'scratch/profile' : 'dist'
+const dropLabels = dev ? [] : ['PROFILE']
 const art = (n) => uri('image/jpeg', 'src/art/' + n + '.jpg')
 let css = [
   ['Anton', 'anton', 400],
@@ -37,6 +40,7 @@ css += read('src/style.css')
   .replace('var(--sheet)', 'url(' + art('6c2a') + ')')
 const script = esbuild.buildSync({
   entryPoints: ['src/main.js'],
+  dropLabels,
   bundle: true,
   write: false,
   minify: true,
@@ -65,9 +69,9 @@ const licenses = [
 ]
   .map((p) => read('node_modules/' + p))
   .join('\n')
-fs.mkdirSync('dist', { recursive: true })
+fs.mkdirSync(output, { recursive: true })
 fs.writeFileSync(
-  'dist/index.html',
+  output + '/index.html',
   read('src/index.html')
     .replace('/*CSS*/', () => css)
     .replace('/*SCRIPT*/', () => script.replace(/<\/script/gi, '<\\/script')) +
@@ -75,9 +79,11 @@ fs.writeFileSync(
     licenses.replaceAll('--', '—') +
     '-->',
 )
-esbuild.buildSync({
-  entryPoints: ['src/sim.js'],
-  bundle: true,
-  platform: 'node',
-  outfile: 'dist/sim.cjs',
-})
+if (!dev)
+  esbuild.buildSync({
+    entryPoints: ['src/sim.js'],
+    dropLabels,
+    bundle: true,
+    platform: 'node',
+    outfile: 'dist/sim.cjs',
+  })

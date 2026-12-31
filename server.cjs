@@ -4,7 +4,9 @@ const { gzipSync } = require('node:zlib')
 const { randomBytes } = require('node:crypto')
 const { WebSocketServer } = require('ws')
 const { simulation } = require('./dist/sim.cjs')
-const html = readFileSync('dist/index.html'),
+const html = readFileSync(
+    process.argv.includes('--profile') ? 'scratch/profile/index.html' : 'dist/index.html',
+  ),
   compressed = gzipSync(html)
 const server = createServer((req, res) => {
   if (req.url !== '/' && req.url !== '/index.html') {
