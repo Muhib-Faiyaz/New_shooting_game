@@ -226,6 +226,20 @@ export function materialLibrary(images, quality, maxAnisotropy) {
     const { normals, orm } = detailPixels(key, tier.detail, data)
     mat.normalMap = texture(key + ' normal', normals, true)
     mat.normalScale.setScalar((spec.relief * tier.detail) / 312)
+    if (water) {
+      // Two crossed wave trains, both sampled from one packed ripple field.
+      mat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <normal_fragment_maps>',
+          `
+          vec2 wave=texture2D(normalMap,vNormalMapUv).xy*2.-1.;
+          vec2 crossWave=texture2D(normalMap,vec2(-vNormalMapUv.y,vNormalMapUv.x)*1.67).xy*2.-1.;
+          vec2 slope=(wave+.53*crossWave)*normalScale;
+          normal=normalize(tbn*vec3(slope,1.));
+        `,
+        )
+      }
+    }
     if (!water) {
       mat.aoMap = mat.roughnessMap = texture(key + ' ORM', orm, true)
       // All three channels share the UV set and transform. Reuse the

@@ -13,7 +13,9 @@ parser.add_argument("--html", type=Path, default=Path("scratch/profile/index.htm
 parser.add_argument("--graphics", type=int, choices=range(3), default=0,
                     help="Timing quality. Screenshots always use High.")
 parser.add_argument("--timing-only", action="store_true")
+parser.add_argument("--map", type=int, choices=range(3), help="Capture a single map")
 args = parser.parse_args()
+maps = range(3) if args.map is None else [args.map]
 args.out.mkdir(parents=True, exist_ok=True)
 
 with sync_playwright() as pw:
@@ -37,7 +39,7 @@ with sync_playwright() as pw:
           return gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
         }""")
         for trial in range(1 if shots else 3):
-            for i in range(3):
+            for i in maps:
                 row = page.evaluate("a=>view(...a)", [i, 2 if shots else 10])
                 if errors:
                     raise RuntimeError(errors)

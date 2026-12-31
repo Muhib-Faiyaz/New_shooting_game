@@ -1,3 +1,4 @@
+import { streets } from './streets'
 import { lighting } from './lighting'
 import { geometry, metricUV } from './mesh'
 import { surfaces, materialLibrary, dirt } from './materials'
@@ -16,7 +17,6 @@ const dark = 0x272826,
   green = 0x176248,
   teal = 0x00bda9,
   skin = 0xb06940
-const palette = [0xec9870, 0xf3c586, 0x6cbdb6, 0xffce73, 0xa1bfdb, 0xe5907a]
 const awnings = [red, green, 0x287dbf, 0xe69315, 0xcd3a47, 0x059489]
 const pi = Math.PI
 function group(parent, x = 0, y = 0, z = 0) {
@@ -140,7 +140,7 @@ function face(g, index, x, y, z, w, h, bottom = 0, top = 1) {
 function stone(g, x, y, z, w, h, d, surface = 'concrete') {
   return part(g, 0xffffff, x, y, z, w, h, d, unit, surface)
 }
-function shop(root, o, id, mapId) {
+function shop(root, o, id, art) {
   const { x, z, w, d, h } = o,
     g = group(root, x, 0, z)
   const shade = [0x7e5840, 0x415858, 0x873b26, 0x75614a, 0x465968]
@@ -195,20 +195,29 @@ function shop(root, o, id, mapId) {
         f,
         shade[(id + j) % 5],
         0,
-        0.642 * storey,
+        Math.max(2.4, 0.642 * storey),
         b + 0.62,
         width * 0.91,
         0.055,
         1.31,
       )
       canopy.rotation.x = 0.215
-      part(f, shade[(id + j) % 5], 0, 0.642 * storey - 0.215, b + 1.23, width * 0.91, 0.163, 0.042)
+      part(
+        f,
+        shade[(id + j) % 5],
+        0,
+        Math.max(2.4, 0.642 * storey) - 0.215,
+        b + 1.23,
+        width * 0.91,
+        0.163,
+        0.042,
+      )
       for (let l of [-1, 1])
         part(
           f,
           dark,
           l * width * 0.429,
-          0.642 * storey - 0.06,
+          Math.max(2.4, 0.642 * storey) - 0.06,
           b + 0.64,
           0.037,
           0.054,
@@ -219,8 +228,7 @@ function shop(root, o, id, mapId) {
     for (let k = 0; k < 3; k++)
       part(f, steel, -width * 0.47, k * 1.15 + 0.48, b + 0.082, 0.127, 0.061, 0.127, drum)
     stone(f, 0, 0.057, b + 0.063, width, 0.114, 0.42)
-    if (mapId === 1 && h < 5)
-      sign(f, 0, storey * 0.82, b + 0.04, width * 0.82, 0.76, 'টিকিট কাউন্টার', '#665342')
+    art.front(f, o, id, j, width, b, storey, floors)
   }
 }
 function car(g, type, w, d, h, id) {
@@ -341,7 +349,6 @@ function car(g, type, w, d, h, id) {
         part(logo, k % 2 ? green : red, 0, 0, 0, 0.42, 0.42, 0.035).rotation.z = pi / 4
         part(logo, cream, 0, 0, 0, 0.22, 0.22, 0.044).rotation.z = pi / 4
       }
-    sign(g, 0, 3, d * 0.44, w * 0.78, 0.48, 'ঢাকা এক্সপ্রেস', '#256043')
     part(g, red, 0, 1.08, 0, w + 0.04, 0.17, d + 0.06)
   }
 }
@@ -353,6 +360,7 @@ function link(g, a, b, c, r) {
 }
 function street(scene, obs, id, library) {
   let root = group(scene)
+  const art = streets(root, id, { part, group, link, drum, ball })
   const road = ['dust', 'asphalt', 'wood'][id]
   if (id === 2) {
     part(root, 0x185c62, 0, -0.47, 0, 46, 0.2, 6.2, unit, 'water')
@@ -446,30 +454,29 @@ function street(scene, obs, id, library) {
   obs.forEach((o, i) => {
     const { x, z, h, w, d, type } = o,
       g = group(root, x, 0, z)
-    if (type === 'shop') shop(root, o, i, id)
+    if (type === 'shop') shop(root, o, i, art)
     else if (type === 'wall' || type === 'dock') {
-      stone(g, 0, h / 2, 0, w, h, d, type === 'dock' ? 'wood' : 'concrete')
-      stone(g, 0, h, 0, w + 0.05, 0.075, d + 0.04)
+      if (type === 'dock') {
+        // Keep the same solid 1.1 m outer edge. The steps behind it are off-map.
+        const edge = -Math.sign(x) * (w * 0.5 - 0.19)
+        stone(g, edge, h / 2, 0, 0.38, h, d, 'wood')
+        stone(g, edge, h, 0, 0.42, 0.075, d)
+      } else {
+        if (id !== 0 || w <= 2) {
+          stone(g, 0, h / 2, 0, w, h, d)
+          stone(g, 0, h, 0, w + 0.05, 0.075, d + 0.04)
+        }
+        art.barrier(g, o)
+      }
     } else if (type === 'sacks') {
-      for (let j = 0; j < 3; j++)
-        for (let k = 0; k < 4; k++)
-          part(
-            g,
-            j % 2 ? cream : 0xcca670,
-            ((k - 1.5) * w) / 4,
-            (h * (j + 0.5)) / 3,
-            0,
-            w * 0.31,
-            h * 0.47,
-            d,
-            ball,
-          )
+      art.sacks(g, o)
     } else if (type === 'crate') {
       for (const [color, coords] of Object.entries(caseParts)) {
         const geo = geometry(coords)
         part(g, parseInt(color, 16), 0, 0, 0, w, h, d, geo)
       }
     } else if (type === 'cargo') {
+      art.cargo(g, o, i)
       stone(g, 0, h / 2, 0, w, h, d, 'corrugated')
       for (let k of [-1, 1]) {
         for (let j of [-1, 1]) {
@@ -493,6 +500,7 @@ function street(scene, obs, id, library) {
     } else {
       if (x < 0) g.rotation.y = pi
       car(g, type, w, d, h, i)
+      art.vehicle(g, o, i)
     }
   })
   for (let s of sites) {
@@ -507,15 +515,19 @@ function street(scene, obs, id, library) {
     letter.rotation.x = -pi / 2
   }
   for (let side of [-1, 1]) {
-    for (let j = -2; j <= 2; j++) {
-      const z = j * 8,
-        g = group(root, side * 21.9, 0, z)
-      part(g, 0x52565b, 0, 3.6, 0, 0.19, 7.2, 0.19)
-      part(g, dark, 0, 6.85, 0, 0.2, 0.15, 1.8)
-    }
+    if (id !== 2)
+      for (let j = -2; j <= 2; j++) {
+        const z = j * 8,
+          g = group(root, side * 23.02, 0, z)
+        if (j % 2 === 0) art.servicePole(g)
+        part(g, 0x52565b, 0, 3.6, 0, 0.19, 7.2, 0.19)
+        part(g, dark, 0, 6.85, 0, 0.2, 0.15, 1.8)
+      }
     if (id === 2) {
-      part(root, 0x225962, side * 35, -0.38, 0, 24, 0.15, 60, unit, 'water')
-      const ship = group(root, side * 31, 0, 2)
+      art.bank(side)
+      part(root, 0x285755, side * 50, -0.38, 0, 54, 0.15, 108, unit, 'water')
+      const ship = group(root, side * 47, 0, -side * 13)
+      art.ferry(ship, side)
       part(ship, green, 0, 0.6, 0, 6, 1.9, 23)
       for (let j = 0; j < 3; j++) {
         part(ship, cream, 0, j * 2 + 1.8, 0, 6, 0.44, 22)
@@ -523,14 +535,9 @@ function street(scene, obs, id, library) {
         for (let k = -10; k <= 10; k += 2) part(ship, cream, 0, j * 2 + 2.75, k, 5.8, 1.6, 0.14)
       }
       part(ship, red, 0, 8, 0, 6, 0.22, 22)
-    } else {
-      for (let k = -4; k < 5; k++) {
-        const h = 10 + ((k * k) % 7) * 2
-        part(root, palette[(k + 5) % 6], side * 36, h / 2, k * 7, 6, h, 6)
-      }
     }
   }
-  for (let j = 0; j <= (id === 2 ? 0 : 1); j++)
+  for (let j = 0; j < (id === 2 ? 0 : 2); j++)
     for (let n = 0; n < 3; n++) {
       const point = (k) =>
         new T.Vector3(
@@ -558,46 +565,46 @@ function street(scene, obs, id, library) {
         }
       }
     }
-  for (let k of [-1, 1]) {
-    let flag = group(root, k * 5, 0, k * 2.8),
-      y = id === 0 ? 9 : 6
-    part(flag, dark, 0, y - 1, 0, 0.07, 5, 0.07)
-    const flagGeo = new T.PlaneGeometry(2.85, 1.63, 24, 10)
-    const pos = flagGeo.attributes.position
-    for (let j = 0; j < pos.count; j++) {
-      const x = pos.getX(j) + 1.425
-      pos.setZ(j, 0.12 * x * Math.sin(x * 3.5 + pos.getY(j) * 0.6))
-      pos.setY(j, pos.getY(j) - x * 0.14 + 0.13 * Math.sin(x * 3))
-    }
-    flagGeo.computeVertexNormals()
-    const fabric = texture(320, 182, (c) => {
-      c.fillStyle = '#01533e'
-      c.fillRect(0, 0, 320, 182)
-      c.fillStyle = '#ca2f2e'
-      c.beginPath()
-      c.arc(144, 91, 58, 0, 2 * pi)
-      c.fill()
-    })
-    const banner = new T.Mesh(
-      flagGeo,
-      new T.MeshLambertMaterial({ map: fabric, side: T.DoubleSide }),
-    )
-    banner.position.set(1.43, y + 0.39, 0)
-    flag.add(banner)
-    if (id === 2) flag.visible = false
-    if (id === 1) {
-      const palm = group(root, 20 * k, 0, -10 * k)
-      part(palm, 0x815f44, 0, 4.4, 0, 0.57, 9, 0.52, drum)
-      for (let n = 0; n < 10; n++) {
-        const frond = group(palm, 0, 8.8, 0)
-        frond.rotation.y = (n * pi) / 5
-        part(frond, n % 2 ? 0x549545 : 0x28784a, 1.7, 0, 0, 4.6, 0.33, 1.12, ball).rotation.z =
-          n % 2 ? 0.32 : -0.25
+  if (id !== 2)
+    for (let k of [-1, 1]) {
+      let flag = group(root, k * 5, 0, k * 2.8),
+        y = id === 0 ? 9 : 6
+      part(flag, dark, 0, y - 1, 0, 0.07, 5, 0.07)
+      const flagGeo = new T.PlaneGeometry(2.85, 1.63, 24, 10)
+      const pos = flagGeo.attributes.position
+      for (let j = 0; j < pos.count; j++) {
+        const x = pos.getX(j) + 1.425
+        pos.setZ(j, 0.12 * x * Math.sin(x * 3.5 + pos.getY(j) * 0.6))
+        pos.setY(j, pos.getY(j) - x * 0.14 + 0.13 * Math.sin(x * 3))
       }
+      flagGeo.computeVertexNormals()
+      const fabric = texture(320, 182, (c) => {
+        c.fillStyle = '#01533e'
+        c.fillRect(0, 0, 320, 182)
+        c.fillStyle = '#ca2f2e'
+        c.beginPath()
+        c.arc(144, 91, 58, 0, 2 * pi)
+        c.fill()
+      })
+      const banner = new T.Mesh(
+        flagGeo,
+        new T.MeshLambertMaterial({ map: fabric, side: T.DoubleSide }),
+      )
+      banner.position.set(1.43, y + 0.39, 0)
+      flag.add(banner)
+      if (id === 1) {
+        const palm = group(root, 20 * k, 0, -10 * k)
+        part(palm, 0x815f44, 0, 4.4, 0, 0.57, 9, 0.52, drum)
+        for (let n = 0; n < 10; n++) {
+          const frond = group(palm, 0, 8.8, 0)
+          frond.rotation.y = (n * pi) / 5
+          part(frond, n % 2 ? 0x549545 : 0x28784a, 1.7, 0, 0, 4.6, 0.33, 1.12, ball).rotation.z =
+            n % 2 ? 0.32 : -0.25
+        }
+      }
+      if (id === 1)
+        for (let j = -6; j < 7; j++) part(root, cream, k * 14, 0.015, j * 3, 0.14, 0.02, 1.35)
     }
-    if (id === 1)
-      for (let j = -6; j < 7; j++) part(root, cream, k * 14, 0.015, j * 3, 0.14, 0.02, 1.35)
-  }
   // Small details read at walking height and share the static geometry batch.
   for (let i = 0; i < 280; i++) {
     const x = Math.sin(i * 431.09) * 22.9,
@@ -614,11 +621,14 @@ function street(scene, obs, id, library) {
       size * 0.55,
     ).rotation.y = i * 31
   }
+  const update = art.finish()
   batch(root, library)
+  return update
 }
 function dispose(scene) {
   scene?.traverse((m) => {
     if (m.isMesh || m.isSprite) {
+      if (m.isInstancedMesh) m.dispose()
       if (!m.isSprite) m.geometry.dispose()
       if (!m.material.userData.surface) {
         m.material.map?.dispose()
@@ -639,6 +649,7 @@ export function graphics(canvas, cfg) {
   r.autoClear = false
   let scene,
     library,
+    updateStreet,
     lights,
     overlay,
     bag,
@@ -683,7 +694,7 @@ export function graphics(canvas, cfg) {
     library = materialLibrary(atlasImages, cfg.quality, r.capabilities.getMaxAnisotropy())
     lights = lighting(r, scene, obs, cfg.map)
     lights.quality(cfg.lighting ?? 2)
-    street(scene, obs, cfg.map, library)
+    updateStreet = street(scene, obs, cfg.map, library)
     models = []
     fx = []
     bag = group(scene)
@@ -751,6 +762,7 @@ export function graphics(canvas, cfg) {
     cam.fov = cfg.fov + (43 - cfg.fov) * g.ads
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
+    updateStreet(cam, cfg.quality)
     models.forEach((m, i) => {
       const p = g.players[i]
       const dx = p.x - eye.x,
@@ -836,6 +848,9 @@ export function graphics(canvas, cfg) {
     load,
     draw,
     project,
-    ready: Promise.all(atlasImages.map((i) => i.decode())),
+    ready: Promise.all([
+      ...atlasImages.map((i) => i.decode()),
+      document.fonts.load('700 76px Bangla', 'ঢাকা চট্টগ্রাম'),
+    ]),
   }
 }

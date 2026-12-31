@@ -1,3 +1,4 @@
+import './tools/map-test.js'
 import './tools/material-test.cjs'
 import './tools/lighting-test.js'
 import assert from 'node:assert/strict'

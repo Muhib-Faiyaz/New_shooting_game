@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Street and river scenery
+
+- Added Bangla storefronts, stalls, timber carts and overhead cables to Old Dhaka Bazar. Bus Stand gained route boards, ticket windows, waiting shelters and marked crossings. River Ghat gained moored boats, fishing nets, a stepped bank, cargo and layered ripples.
+- Kept the same collision boxes, spawns, objective rules and network simulation. The renderer combines panels into one atlas draw and culls small instanced details by distance and camera view.
+- Added automatic spawn, navigation and objective checks plus an [offline playtest and matched benchmark](benchmarks/environment/README.md).
+
 ### Environment materials
 
 - Added a shared surface library, selective physically based shading and scale-aware UVs for buildings, roads, vehicles, clothing, guns and the river. Preserved the local storefronts, team colours and simulation.

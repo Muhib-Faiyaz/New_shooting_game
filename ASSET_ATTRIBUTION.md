@@ -11,6 +11,8 @@ The original project and its media were provided in `Chadabaj-Strike.zip`. The s
 | `src/index.html`, `src/main.js`, `src/hud.js` | Project tiger SVG, painted title, HUD and procedural sound effects | Embedded markup and JS |
 | `src/render.js`, `src/models.js`, `src/mesh.js` | Project scenery, articulated models, weapon geometry and mesh conversion | Procedural geometry and animation |
 | `tools/surface-detail.cjs`, `src/materials.js` | Original periodic surface masks, weave and water patterns. Weathered variants, normals and material channels derived locally from those patterns and the supplied 8216 and 6fc9 atlases. | Mask data and both JPEGs are embedded by build.cjs. No new third-party content. |
+| `src/streets.js`, `src/street-atlas.js`, `src/materials.js` | Original procedural street, vehicle and river scenery, fictional business and service names, posters, patterns and crossed ripple shading. Bengali text uses the bundled Noto Sans Bengali face. Route destinations use real place names. | Generated locally from the bundled code and font. No external art requests. |
+| `benchmarks/environment/` | Chromium captures of this project with the scenery above | Development documentation only |
 | `benchmarks/materials/` | Browser captures of the same game and assets | Development comparisons only |
 | `src/lighting.js` | Original procedural daylight panoramas, cloud noise, environment lighting and character contact shader | Generated locally at runtime, no external maps or services |
 | `benchmarks/lighting/` | In-engine browser captures of the project assets credited above | Development documentation only |

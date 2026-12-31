@@ -28,6 +28,10 @@ Your team wears teal armbands. Opponents wear red armbands. Win seven rounds to 
 
 If your browser blocks mouse capture, use the arrows or drag with the right mouse button. Settings include vertical field of view, aim sensitivity, bot difficulty, sound and graphics quality. For slower devices try Performance graphics and Low lighting.
 
+### Explore the maps
+
+Look for fruit stalls and tea shops in Old Dhaka Bazar, Bengali route boards at Bus Stand and moored boats beyond the River Ghat dock wall. The scenery works offline. [Compare the three maps and review the browser tests](benchmarks/environment/README.md).
+
 ### Surface detail
 
 Use **Settings → Graphics** to select render resolution and texture detail. Performance uses 256 px base textures and reduces the shading work on matte surfaces. Balanced uses 448 px textures and keeps distant shopfronts diffuse. High uses 624 px textures and adds relief and roughness detail to the shopfronts. Changes to the texture tier take effect on deployment or resume. The browser chooses antialiasing when the renderer starts.

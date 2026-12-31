@@ -10,7 +10,7 @@ export async function lightView(probe, quality, lighting) {
   const gfx = graphics(document.querySelector('#world'), cfg)
   await gfx.ready
   probe.enabled = true
-  return async (map, frames) => {
+  return async (map, frames, pose) => {
     cfg.map = map
     const sim = simulation({ cfg, random: seeded(42), sound() {}, speak() {} })
     sim.start()
@@ -18,6 +18,10 @@ export async function lightView(probe, quality, lighting) {
     const g = sim.state
     Object.assign(g.players[1], { x: -2, z: 15, yaw: 0 })
     Object.assign(g.players[5], { x: 1.2, z: 13.8, yaw: Math.PI })
+    if (pose) {
+      const [x, z, yaw, pitch] = pose
+      Object.assign(g.me, { x, z, yaw, pitch })
+    }
     const previous = Math.random
     try {
       Math.random = seeded(19)
